@@ -8,3 +8,5 @@ A shared family meal planner. Add dishes for breakfast, lunch, evening snack and
 - `supabase/schema.sql`: database tables and access rules
 
 Hosted on GitHub Pages, with no build step. Data lives in Supabase and each family can read and change only its own. The key in `store.js` is the publishable one, which is meant to be public.
+
+Live at https://keya-mehta.github.io/MealPlanner/
