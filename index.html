@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly menu planner</title>
+<meta name="description" content="A shared family planner that fills the week's meals at random from your own dishes, with no repeats.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0f20);--ink:light-dark(#2b1130,#fbeffa);--soft:light-dark(#6b5270,#cbb3cf);--line:light-dark(#dccfde,#51375a);--pop:light-dark(#4a1f4f,#f6b92b);--onpop:light-dark(#fff,#2b1130)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Mukta,"Noto Sans",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Mukta,sans-serif;line-height:1.05;margin:0}
+button,textarea,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:8px;padding:6px 14px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.main{background:var(--pop);color:var(--onpop);font-weight:700}
+.line{box-shadow:inset 0 0 0 1.5px var(--line)}
+.b{background:#f6b92b;color:#2b1130}.l{background:#c93a20;color:#fff}.s{background:#28704a;color:#fff}.d{background:#5a2560;color:#fff}
+.b :focus-visible,.b:focus-visible{outline-color:#2b1130}.l :focus-visible,.s :focus-visible,.d :focus-visible,.l:focus-visible,.s:focus-visible,.d:focus-visible{outline-color:#fff;outline-offset:-4px}
+.b:focus-visible{outline-offset:-4px}
+main{display:flex;flex-direction:column}
+.fresh #dishes{order:-1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body:not([data-view=app]) .app{display:none}
+.gate{display:none}
+[data-view=auth] #auth,[data-view=join] #join,[data-view=wait] #wait{display:grid}
+</style>
+</head>
+<body data-view="wait">
+<style>
+.gate{min-height:100vh;grid-template-rows:auto 1fr}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);height:clamp(90px,20vh,190px)}
+.gate .in{width:min(460px,100%);margin:0 auto;padding:32px 20px 48px;align-content:start}
+.gate h1{font-size:clamp(34px,8vw,46px);font-weight:800}
+.gate p{margin:0}.gate form{display:grid;gap:12px}
+.gate .in label{display:grid;gap:4px;font-weight:700}
+.gate .in input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);font-weight:400}
+.gate hr{width:100%;border:0;border-top:1.5px solid var(--line);margin:8px 0}
+#fcode{font:700 26px/1.2 "Baloo 2",Mukta,sans-serif;letter-spacing:.04em}
+#famd p{margin:0;overflow-wrap:anywhere}#fmsg:empty{display:none}
+</style>
+<section class="gate" id="wait"><div class="strip" aria-hidden="true"><div class="b"></div><div class="l"></div><div class="s"></div><div class="d"></div></div><div class="in"><p id="waitmsg" role="status">Opening your menu.</p></div></section>
+<section class="gate" id="auth"><div class="strip" aria-hidden="true"><div class="b"></div><div class="l"></div><div class="s"></div><div class="d"></div></div>
+  <div class="in"><h1>Weekly menu</h1><p>Plan the family's meals together. You stay signed in on this device.</p>
+  <h2 id="authh">Sign in</h2>
+  <form id="authf"><label>Email<input id="aemail" type="email" autocomplete="email" required></label><label>Password<input id="apass" type="password" autocomplete="current-password" minlength="8" required></label>
+  <p class="err" id="autherr" role="alert"></p><div class="r"><button class="main" id="authgo">Sign in</button><button type="button" class="line" id="authswap">Create an account</button></div></form></div>
+</section>
+<section class="gate" id="join"><div class="strip" aria-hidden="true"><div class="b"></div><div class="l"></div><div class="s"></div><div class="d"></div></div>
+  <div class="in"><h1>Join your family</h1>
+  <label>Your name<input id="jname" autocomplete="given-name" maxlength="40"></label>
+  <p class="err" id="joinerr" role="alert"></p>
+  <form id="joinf"><label>Family code<input id="jcode" autocomplete="off" autocapitalize="characters" maxlength="20"></label><div class="r"><button class="main">Join this family</button></div></form>
+  <hr>
+  <form id="makef"><label>Or start a new family menu<input id="fname" maxlength="60" placeholder="Family name"></label><div class="r"><button class="line">Start new menu</button><button type="button" class="line" id="joinout">Sign out</button></div></form></div>
+</section>
+<div class="app">
+<style>
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;padding:22px max(16px,3vw) 18px}
+header h1{font-size:clamp(32px,5vw,46px);font-weight:800}
+.wk{display:flex;align-items:center;gap:4px;margin:4px 0 0 -12px}
+.wk button{width:44px;padding:0;display:grid;place-items:center}
+.wk svg{width:20px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#range{font-weight:700;min-width:9.5em;text-align:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#note{margin:0;padding:0 max(16px,3vw) 16px;color:var(--soft);max-width:75ch}
+#note:empty{display:none}
+</style>
+<header>
+  <div>
+    <h1>Weekly menu</h1>
+    <div class="wk">
+      <button id="prev" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span id="range" aria-live="polite"></span>
+      <button id="next" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="now" style="width:auto;padding:0 10px" hidden>This week</button>
+    </div>
+  </div>
+  <div class="acts">
+    <button id="fam" class="line">Family</button>
+    <button id="copy" class="line" disabled>Copy menu</button>
+    <button id="plan" class="main" disabled>Plan this week</button>
+  </div>
+</header>
+<p id="note" role="status">Loading your dishes and menu.</p>
+<main id="main">
+<style>
+.row{display:grid;grid-template-columns:92px repeat(4,minmax(0,1fr))}
+.head div{padding:10px 14px;font:700 18px/1.2 "Baloo 2",Mukta,sans-serif}
+.row+.row{margin-top:2px}
+.day{padding:12px 8px 12px max(16px,3vw);display:flex;flex-direction:column;justify-content:center;line-height:1.2}
+.day b{font:700 21px/1.1 "Baloo 2",Mukta,sans-serif}
+.day span{color:var(--soft);font-size:15px}
+.today .day{background:var(--ink);color:var(--bg)}.today .day span{color:inherit}
+.cell{border-radius:0;text-align:left;padding:12px 14px;min-height:72px;font-weight:700;font-size:18px;line-height:1.2;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center}
+.cell small{display:none;font-weight:500;font-size:14px}
+.cell i{font-style:normal;font-weight:500;font-size:16px}
+.cell:not(:disabled):hover{box-shadow:inset 0 0 0 3px currentColor}
+.cell:disabled{opacity:1}
+@media(min-width:900px){.row{grid-template-columns:150px repeat(4,minmax(0,1fr))}.cell{font-size:20px;padding-inline:20px}.head div{padding-inline:20px}}
+@media(max-width:600px){.head{display:none}.row{grid-template-columns:1fr 1fr}.row+.row{margin-top:0}.day{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:baseline;padding:14px 16px 8px}.cell{min-height:78px;justify-content:flex-start;gap:3px;padding:10px 14px 12px 16px}.cell small{display:block}}
+</style>
+<section id="board" aria-label="Menu for the week">
+  <div class="row head"><div style="background:none"></div><div class="b">Breakfast</div><div class="l">Lunch</div><div class="s">Evening snack</div><div class="d">Dinner</div></div>
+  <div id="days"></div>
+</section>
+<style>
+#dishes{padding:36px 0 0}
+#dishes>div:first-of-type{padding:0 max(16px,3vw) 18px}
+#dishes h2{font-size:clamp(28px,4vw,36px);font-weight:800}
+#dishes p{margin:6px 0 0;color:var(--soft);max-width:65ch}
+.lists{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:640px){.lists{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.list{padding:22px max(16px,3vw) 28px}
+.list h3{font-size:24px;font-weight:700}
+#dishes .list .n{margin:2px 0 12px;color:inherit;font-size:16px}
+.list form{display:flex;gap:8px;align-items:stretch}
+.list textarea{flex:1;resize:vertical;min-height:64px;border:0;border-radius:8px;padding:9px 12px;background:#fff;color:#2b1130}
+.list textarea::placeholder{color:#75607a}
+.list form button{background:#2b1130;color:#fff;font-weight:700}
+.list ul{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.list li button{box-shadow:inset 0 0 0 1.5px currentColor;font-weight:500;text-align:left;line-height:1.2;overflow-wrap:anywhere}
+.list li button:hover{box-shadow:inset 0 0 0 3px currentColor}
+@media(min-width:1240px){.lists{grid-template-columns:repeat(4,minmax(0,1fr))}.list{padding-inline:24px}}
+</style>
+<section id="dishes">
+  <div><h2>Your dishes</h2><p>Add as many as you like, separated by commas or on new lines. Put a dish in two lists if it suits both meals. Tap a dish to rename or remove it.</p></div>
+  <div class="lists">
+    <div class="list b"><h3>Breakfast</h3><p class="n" id="n-b"></p><form data-m="b"><textarea id="add-b" rows="2" aria-label="Add breakfast dishes" placeholder="Poha, upma, idli"></textarea><button>Add</button></form><ul id="ul-b"></ul></div>
+    <div class="list l"><h3>Lunch</h3><p class="n" id="n-l"></p><form data-m="l"><textarea id="add-l" rows="2" aria-label="Add lunch dishes" placeholder="Rajma chawal, pasta"></textarea><button>Add</button></form><ul id="ul-l"></ul></div>
+    <div class="list s"><h3>Evening snack</h3><p class="n" id="n-s"></p><form data-m="s"><textarea id="add-s" rows="2" aria-label="Add evening snacks" placeholder="Bhel, fruit, dhokla"></textarea><button>Add</button></form><ul id="ul-s"></ul></div>
+    <div class="list d"><h3>Dinner</h3><p class="n" id="n-d"></p><form data-m="d"><textarea id="add-d" rows="2" aria-label="Add dinner dishes" placeholder="Pav bhaji, khichdi"></textarea><button>Add</button></form><ul id="ul-d"></ul></div>
+  </div>
+</section>
+</main>
+</div>
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(440px,calc(100vw - 32px));max-height:min(620px,86vh);background:var(--bg);color:var(--ink);box-shadow:0 0 0 1.5px var(--line),0 20px 50px #0006}
+dialog::backdrop{background:#1d0f20a0}
+.in{padding:20px;display:grid;gap:14px}
+.in h2{font-size:26px}
+.in .r{display:flex;flex-wrap:wrap;gap:8px}
+.opts{display:grid;gap:6px}
+.opts button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:700}
+.opts small{font-weight:500;color:var(--soft);font-size:14px;text-align:right}
+.in label{display:flex;gap:10px;align-items:center;min-height:44px}
+.in input[type=text]{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg)}
+.in input[type=checkbox]{width:22px;height:22px;accent-color:var(--pop)}
+.in .err{margin:0;font-weight:700}.in .err:empty{display:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);min-height:56px;z-index:5}
+#toast button{font-weight:700;text-decoration:underline}
+</style>
+<dialog id="pick" aria-labelledby="pickh"><div class="in">
+  <h2 id="pickh"></h2>
+  <div class="r"><button id="rand" class="main">Pick another at random</button><button id="clear" class="line">Leave empty</button><button class="line" data-x>Close</button></div>
+  <div class="opts" id="opts"></div>
+</div></dialog>
+<dialog id="edit" aria-labelledby="edith"><form class="in" id="ef">
+  <h2 id="edith">Edit dish</h2>
+  <input type="text" id="ename" aria-label="Dish name" maxlength="80">
+  <div><label><input type="checkbox" id="e-b">Breakfast</label><label><input type="checkbox" id="e-l">Lunch</label><label><input type="checkbox" id="e-s">Evening snack</label><label><input type="checkbox" id="e-d">Dinner</label></div>
+  <p class="err" id="eerr" role="alert"></p>
+  <div class="r"><button class="main">Save</button><button type="button" id="edel" class="line">Remove dish</button><button type="button" class="line" data-x>Close</button></div>
+</form></dialog>
+<dialog id="famd" aria-labelledby="famh"><div class="in">
+  <h2 id="famh"></h2><p id="flist"></p>
+  <div><p>Family code</p><div id="fcode"></div></div>
+  <p>Anyone with this code can join and change the menu.</p>
+  <p id="fmsg" role="status"></p>
+  <div class="r"><button class="main" id="fcopy">Copy invite link</button><button class="line" id="fnew">Make a new code</button><button class="line" id="fleave">Leave family</button><button class="line" id="fout">Sign out</button><button class="line" data-x>Close</button></div>
+</div></dialog>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
+<script src="vendor/supabase.js"></script>
+<script src="store.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const M=[['b','Breakfast'],['l','Lunch'],['s','Evening snack'],['d','Dinner']];
+const D=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const name={b:'breakfast',l:'lunch',s:'evening snack',d:'dinner'};
+const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let db=null,dishes=[],slots={},dReady=false,wReady=false,locked=false,problem='',unsub=null,open=null,editing=null,undoFn=null,tt=0;
+const monday=(d=new Date())=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7);
+const plus=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const short=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+let week=monday();
+
+/* Random matching: each dish is used at most once, and as many meals as possible get filled */
+function planWeek(list){
+  const byDish={},bySlot={},seen0=new Set();
+  const pool=list.filter(d=>{const n=norm(d.name);if(seen0.has(n))return false;seen0.add(n);return true});
+  const all=mix(D.flatMap((_,i)=>M.map(([m])=>i+m)));
+  const place=(s,seen)=>{
+    for(const d of mix(pool.filter(d=>d.meals.includes(s[1])))){
+      if(seen.has(d.id))continue;
+      seen.add(d.id);
+      if(!byDish[d.id]||place(byDish[d.id],seen)){byDish[d.id]=s;bySlot[s]={id:d.id,name:d.name};return true}
+    }
+    return false};
+  for(const s of all)place(s,new Set());
+  const out={};for(const s of all)out[s]=bySlot[s]||null;
+  return out;
+}
+
+const short28=()=>28-Object.values(planWeek(dishes)).filter(Boolean).length;
+const label=v=>v?(dishes.find(d=>d.id===v.id)?.name||String(v.name||'')):'';
+const can=()=>db&&dReady&&wReady&&!locked;
+const weekRef=(w=week)=>db.doc('weeks/'+key(w));
+
+/* Writes run one after another */
+let chain=Promise.resolve();
+function save(fn){
+  db.begin();
+  const p=chain.then(fn);
+  chain=p.catch(e=>{
+    toast('That change was not saved. Check your connection and try again.');
+    render();
+  }).finally(()=>db.end());
+  return chain;
+}
+function toast(t,undo){
+  $('tmsg').textContent=t;undoFn=undo||null;$('undo').hidden=!undo;$('toast').hidden=false;
+  clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,9000);
+}
+$('undo').onclick=()=>{$('toast').hidden=true;const f=undoFn;undoFn=null;f&&f()};
+
+function render(){
+  const cur=key(monday()),k=key(week),tkey=key(new Date());
+  $('range').textContent=short(week)+' to '+short(plus(week,6));
+  $('now').hidden=k===cur;
+  const filled=Object.values(slots).some(Boolean);
+  $('plan').textContent=filled?'Shuffle the week':'Plan this week';
+  $('plan').disabled=!can()||!dishes.length;
+  $('copy').disabled=!filled;
+  document.querySelectorAll('.list form button').forEach(b=>b.disabled=!can());
+  $('main').classList.toggle('fresh',dReady&&wReady&&!dishes.length&&!filled);
+
+  const gaps=M.map(([m,n])=>[n.toLowerCase(),7-dishes.filter(d=>d.meals.includes(m)).length]).filter(g=>g[1]>0);
+  $('note').textContent=problem||(!dReady||!wReady?'Loading your dishes and menu.'
+    :!dishes.length?'Start by adding dishes. Seven or more for each meal fills a whole week without repeats.'
+    :gaps.length?'To fill every day without repeats, add '+gaps.map(([n,c])=>c+' more for '+n).join(', ')+'.'
+    :short28()?'Some dishes sit in more than one list, so add '+short28()+' more to fill every day without repeats.':'');
+
+  const act=document.activeElement?.dataset?.slot;
+  $('days').replaceChildren(...D.map((day,i)=>{
+    const dt=plus(week,i),r=el('div','row'+(key(dt)===tkey?' today':''));
+    const h=el('div','day');h.append(el('b','',day.slice(0,3)),el('span','',(key(dt)===tkey?'Today, ':'')+short(dt)));r.append(h);
+    for(const [m,n] of M){
+      const s=i+m,v=slots[s],c=el('button','cell '+m);c.dataset.slot=s;c.disabled=!can()||!dishes.length;
+      c.append(el('small','',n),v?el('span','',label(v)):el('i','','Not set'));
+      c.setAttribute('aria-label',day+' '+n+': '+(v?label(v):'not set'));
+      r.append(c);
+    }
+    return r}));
+  if(act)document.querySelector('[data-slot="'+act+'"]')?.focus();
+
+  for(const [m] of M){
+    const l=dishes.filter(d=>d.meals.includes(m)).sort((a,b)=>a.name.localeCompare(b.name));
+    $('n-'+m).textContent=!dReady?'':l.length+(l.length===1?' dish':' dishes');
+    $('ul-'+m).replaceChildren(...l.map(d=>{const li=el('li'),b=el('button','',d.name);b.dataset.dish=d.id;b.disabled=!can();li.append(b);return li}));
+  }
+}
+
+/* Plan and shuffle */
+function putWeek(next,w=week){if(key(w)===key(week))slots=next;render();return save(()=>weekRef(w).set({slots:next}))}
+$('plan').onclick=()=>{
+  if(!can())return;
+  const before={...slots},w=week,had=Object.values(before).some(Boolean);
+  putWeek(planWeek(dishes));
+  if(had)toast('Week shuffled.',()=>putWeek(before,w));
+};
+const go=w=>{week=w;slots={};wReady=false;$('toast').hidden=true;render();watchWeek()};
+$('prev').onclick=()=>go(plus(week,-7));$('next').onclick=()=>go(plus(week,7));$('now').onclick=()=>go(monday());
+
+$('copy').onclick=async()=>{
+  const t='Menu, '+$('range').textContent+'\n\n'+D.map((d,i)=>'*'+d+'*\n'+M.map(([m,n])=>n+': '+(label(slots[i+m])||'-')).join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('Menu copied. Paste it into WhatsApp or a message.')}catch{toast('Copying was blocked by this browser.')}
+};
+
+/* Change one meal */
+const patch=ch=>{
+  slots={...slots,...ch};const w=week;render();
+  save(()=>weekRef(w).update({slots:ch}));
+};
+const usedAt=d=>Object.keys(slots).find(s=>slots[s]&&(slots[s].id===d.id||norm(label(slots[s]))===norm(d.name)));
+$('days').onclick=e=>{
+  const c=e.target.closest('.cell');if(!c||!can())return;
+  open=c.dataset.slot;const m=open[1],mine=dishes.filter(d=>d.meals.includes(m)).sort((a,b)=>a.name.localeCompare(b.name));
+  $('pickh').textContent=D[open[0]]+' '+name[m];
+  const rows=mine.map(d=>{
+    const at=usedAt(d),b=el('button','line',d.name);
+    if(at===open){b.disabled=true;b.append(el('small','','Current'))}
+    else if(at&&at[1]===m)b.append(el('small','','Swap with '+D[at[0]]));
+    else if(at){b.disabled=true;b.append(el('small','','Used '+D[at[0]]+' '+name[at[1]]))}
+    b.onclick=()=>{const a=usedAt(d);if(a&&a[1]!==m)return;const ch={[open]:{id:d.id,name:d.name}};if(a&&a!==open)ch[a]=slots[open]||null;patch(ch);$('pick').close()};
+    return b});
+  $('opts').replaceChildren(...(rows.length?rows:[el('p','','No '+name[m]+' dishes yet. Add some under Your dishes.')]));
+  $('rand').disabled=!mine.some(d=>!usedAt(d));
+  $('rand').textContent=$('rand').disabled?'No unused dishes left':'Pick another at random';
+  $('clear').disabled=!slots[open];
+  $('pick').showModal();
+};
+$('rand').onclick=()=>{const d=mix(dishes.filter(d=>d.meals.includes(open[1])&&!usedAt(d)))[0];if(d)patch({[open]:{id:d.id,name:d.name}});$('pick').close()};
+$('clear').onclick=()=>{patch({[open]:null});$('pick').close()};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+/* Dish lists */
+const order=a=>M.map(x=>x[0]).filter(m=>a.includes(m));
+const putDish=d=>{dishes=[...dishes.filter(x=>x.id!==d.id),d];save(()=>db.doc('dishes/'+d.id).set({name:d.name,meals:d.meals}))};
+document.querySelectorAll('.list form').forEach(f=>{
+  const ta=f.querySelector('textarea'),m=f.dataset.m;
+  f.onsubmit=e=>{
+    e.preventDefault();if(!can())return;
+    let added=0,had=0;
+    for(const raw of ta.value.split(/[,\n]+/)){
+      const n=raw.trim().replace(/\s+/g,' ').slice(0,80);if(!n)continue;
+      const x=dishes.find(d=>norm(d.name)===norm(n));
+      if(x?.meals.includes(m)){had++;continue}
+      putDish(x?{...x,meals:order([...x.meals,m])}:{id:db.collection('dishes').doc().id,name:n,meals:[m]});added++;
+    }
+    ta.value='';ta.dispatchEvent(new Event('input',{bubbles:true}));render();ta.focus();
+    if(added||had)toast(added?added+(added===1?' dish':' dishes')+' added to '+name[m]+'.'+(had?' '+had+' already there.':''):'Already in your '+name[m]+' list.');
+  };
+  ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit()}};
+});
+$('dishes').addEventListener('click',e=>{
+  const b=e.target.closest('[data-dish]');if(!b||!can())return;
+  editing=dishes.find(d=>d.id===b.dataset.dish);if(!editing)return;
+  $('ename').value=editing.name;$('eerr').textContent='';M.forEach(([m])=>$('e-'+m).checked=editing.meals.includes(m));$('edit').showModal();
+});
+$('ef').onsubmit=e=>{
+  e.preventDefault();
+  const n=$('ename').value.trim().replace(/\s+/g,' '),meals=M.map(x=>x[0]).filter(m=>$('e-'+m).checked);
+  const err=!n?'Give the dish a name.':!meals.length?'Choose at least one meal, or remove the dish.':dishes.some(d=>d.id!==editing.id&&norm(d.name)===norm(n))?'Another dish already has that name.':'';
+  $('eerr').textContent=err;if(err)return;
+  putDish({id:editing.id,name:n,meals});$('edit').close();render();
+};
+$('edel').onclick=()=>{
+  const d=editing;dishes=dishes.filter(x=>x.id!==d.id);save(()=>db.doc('dishes/'+d.id).delete());$('edit').close();render();
+  toast(d.name+' removed.',()=>{putDish(d);render()});
+};
+
+/* Live data */
+let timer=0;
+const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!dReady||!wReady){problem='Your menu cannot be reached yet. Check your connection; it will appear once it loads.';render()}},10000)};
+const settled=()=>{if(dReady&&wReady&&!locked){clearTimeout(timer);problem=''}};
+const lost=()=>{clearTimeout(timer);dReady=wReady=false;problem='The connection to your menu was lost. Reopen this page to continue.';render()};
+const clean=v=>v&&typeof v==='object'&&v.name?{id:String(v.id||''),name:String(v.name)}:null;
+function watchWeek(){
+  unsub?.();if(!db)return;arm();
+  const k=key(week);
+  unsub=weekRef().onSnapshot(s=>{
+    if(k!==key(week))return;
+    const x=s.exists?s.data().slots||{}:{};slots={};
+    D.forEach((_,i)=>M.forEach(([m])=>slots[i+m]=clean(x[i+m])));
+    if(!s.metadata.fromCache)wReady=true;
+    settled();render();
+  },lost);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();
+(async()=>{
+  menuStore.start();
+  db=await menuStore.ready;
+  db.collection('dishes').onSnapshot(s=>{
+    dishes=s.docs.map(d=>{const v=d.data();return{id:d.id,name:String(v.name||''),meals:Array.isArray(v.meals)?order(v.meals):[]}}).filter(d=>d.name);
+    if(!s.metadata.fromCache)dReady=true;
+    settled();render();
+  },lost);
+  watchWeek();
+})();
+}
+</script>
+</body>
+</html>
